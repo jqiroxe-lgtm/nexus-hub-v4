@@ -34,6 +34,8 @@ if existing then
 end
 
 local connections = {}
+local activeFeatures = {}
+local unloadCallbacks = {}
 local function track(conn)
     table.insert(connections, conn)
     return conn
@@ -509,6 +511,15 @@ local function attachControls(parentFrame, keyPrefix)
 
         row.Activated:Connect(function()
             setState(not state, false)
+        end)
+
+        table.insert(activeFeatures, function()
+            if state then
+                state = false
+                if callback then
+                    pcall(callback, false)
+                end
+            end
         end)
 
         return { Set = function(v) setState(v, false) end, Get = function() return state end }
@@ -1036,6 +1047,15 @@ local function attachControls(parentFrame, keyPrefix)
             setExpanded(not expanded, false)
         end)
 
+        table.insert(activeFeatures, function()
+            if enabled then
+                enabled = false
+                if callback then
+                    pcall(callback, false)
+                end
+            end
+        end)
+
         task.defer(function()
             refreshHeight(false)
         end)
@@ -1121,6 +1141,12 @@ function NexusHub:AddTab(name)
     return attachControls(page, name)
 end
 
+function NexusHub:OnUnload(fn)
+    if type(fn) == "function" then
+        table.insert(unloadCallbacks, fn)
+    end
+end
+
 local isOpen = true
 
 local function setMenuVisible(visible)
@@ -1133,6 +1159,14 @@ local function destroyUI()
     Config.mainSize = { MainFrame.AbsoluteSize.X, MainFrame.AbsoluteSize.Y }
     Config.floatPos = udimToTable(FloatBtn.Position)
     saveConfig()
+    for _, disableFn in ipairs(activeFeatures) do
+        pcall(disableFn)
+    end
+    for _, unloadFn in ipairs(unloadCallbacks) do
+        pcall(unloadFn)
+    end
+    table.clear(activeFeatures)
+    table.clear(unloadCallbacks)
     for _, conn in ipairs(connections) do
         if conn.Connected then
             conn:Disconnect()
