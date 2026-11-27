@@ -1,5 +1,3 @@
--- c:\Users\sarae\Downloads\nexus hub UI\nexus_hub_v4.lua
--- NEXUS HUB V4 — Mobile & PC Draggable/Resizable Luau UI with Collapsible Sections & Auto-Save
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -35,7 +33,6 @@ if existing then
     existing:Destroy()
 end
 
--- Track all global connections for clean full-destroy on X
 local connections = {}
 local function track(conn)
     table.insert(connections, conn)
@@ -61,9 +58,6 @@ local MIN_SIZE = Vector2.new(360, 240)
 local MAX_SIZE = Vector2.new(900, 650)
 local DEFAULT_SIZE = Vector2.new(540, 360)
 
--- ==========================================
--- Auto-Save Config System
--- ==========================================
 local canReadFS = type(isfile) == "function" and type(readfile) == "function"
 local canWriteFS = type(writefile) == "function"
 
@@ -179,9 +173,6 @@ local function isPointerMove(input)
         or input.UserInputType == Enum.UserInputType.Touch
 end
 
--- ==========================================
--- ScreenGui
--- ==========================================
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = UI_NAME
 ScreenGui.ResetOnSpawn = false
@@ -189,9 +180,6 @@ ScreenGui.IgnoreGuiInset = true
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = uiParent
 
--- ==========================================
--- Floating Round Toggle Button (Mobile & PC)
--- ==========================================
 local FloatBtn = Instance.new("ImageButton")
 FloatBtn.Name = "FloatingToggle"
 FloatBtn.Size = UDim2.fromOffset(54, 54)
@@ -213,9 +201,6 @@ FloatStroke.Color = Theme.AccentGlow
 FloatStroke.Thickness = 2
 FloatStroke.Parent = FloatBtn
 
--- ==========================================
--- Main Window
--- ==========================================
 local initW, initH = Config.mainSize[1], Config.mainSize[2]
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
@@ -235,7 +220,6 @@ MainStroke.Color = Theme.Border
 MainStroke.Thickness = 1.5
 MainStroke.Parent = MainFrame
 
--- Topbar
 local Topbar = Instance.new("Frame")
 Topbar.Name = "Topbar"
 Topbar.Size = UDim2.new(1, 0, 0, 42)
@@ -283,7 +267,6 @@ TitleAccent.Thickness = 0.5
 TitleAccent.Transparency = 0.65
 TitleAccent.Parent = TitleLabel
 
--- Window Control Buttons (- Minimize, X Close)
 local ControlsHolder = Instance.new("Frame")
 ControlsHolder.Size = UDim2.new(0, 84, 1, 0)
 ControlsHolder.Position = UDim2.new(1, -88, 0, 0)
@@ -318,12 +301,9 @@ local function createHeaderBtn(name, text, posX, hoverColor)
     return btn
 end
 
-local MinimizeBtn = createHeaderBtn("MinimizeBtn", "—", 6, Theme.Accent)
+local MinimizeBtn = createHeaderBtn("MinimizeBtn", "â€”", 6, Theme.Accent)
 local CloseBtn = createHeaderBtn("CloseBtn", "X", 44, Theme.Danger)
 
--- ==========================================
--- Body: Sidebar + Content Area
--- ==========================================
 local Body = Instance.new("Frame")
 Body.Name = "Body"
 Body.Size = UDim2.new(1, 0, 1, -42)
@@ -373,9 +353,6 @@ ContentArea.BackgroundTransparency = 1
 ContentArea.ZIndex = 12
 ContentArea.Parent = Body
 
--- ==========================================
--- Bottom-Right Resize Handle (3 diagonal grip lines)
--- ==========================================
 local ResizeHandle = Instance.new("TextButton")
 ResizeHandle.Name = "ResizeHandle"
 ResizeHandle.Size = UDim2.fromOffset(24, 24)
@@ -424,9 +401,6 @@ ResizeHandle.MouseLeave:Connect(function()
     setGripColor(Theme.TextMuted)
 end)
 
--- ==========================================
--- Shared Control Builders (reusable in Tabs & Collapsibles)
--- ==========================================
 local function attachControls(parentFrame, keyPrefix)
     local Controls = {}
 
@@ -679,7 +653,6 @@ local function attachControls(parentFrame, keyPrefix)
         return btnItem
     end
 
-    -- Collapsible Feature Card with Toggle + "^ / v" Arrow
     function Controls:AddCollapsibleToggle(text, defaultEnabled, defaultExpanded, callback)
         local toggleKey = keyPrefix .. "::" .. text
         local expandKey = keyPrefix .. "::expand::" .. text
@@ -712,7 +685,6 @@ local function attachControls(parentFrame, keyPrefix)
         wrapperLayout.Padding = UDim.new(0, 0)
         wrapperLayout.Parent = wrapper
 
-        -- Header Row
         local header = Instance.new("Frame")
         header.Name = "Header"
         header.Size = UDim2.new(1, 0, 0, 40)
@@ -738,7 +710,6 @@ local function attachControls(parentFrame, keyPrefix)
         titleBtn.ZIndex = 16
         titleBtn.Parent = header
 
-        -- Toggle Switch Pill
         local toggleBtn = Instance.new("TextButton")
         toggleBtn.Size = UDim2.fromOffset(38, 20)
         toggleBtn.Position = UDim2.new(1, -76, 0.5, -10)
@@ -763,7 +734,6 @@ local function attachControls(parentFrame, keyPrefix)
         kc.CornerRadius = UDim.new(1, 0)
         kc.Parent = knob
 
-        -- Expand / Collapse Arrow Button ("^" rotates 180° to "v")
         local arrowBtn = Instance.new("TextButton")
         arrowBtn.Name = "ExpandArrow"
         arrowBtn.Size = UDim2.fromOffset(28, 28)
@@ -782,7 +752,6 @@ local function attachControls(parentFrame, keyPrefix)
         ac.CornerRadius = UDim.new(0, 6)
         ac.Parent = arrowBtn
 
-        -- Body Container for child controls
         local bodyClip = Instance.new("Frame")
         bodyClip.Name = "BodyClip"
         bodyClip.Size = UDim2.new(1, 0, 0, 0)
@@ -884,9 +853,6 @@ local function attachControls(parentFrame, keyPrefix)
     return Controls
 end
 
--- ==========================================
--- Tab Manager
--- ==========================================
 local tabs = {}
 local activeTab = nil
 
@@ -957,9 +923,6 @@ function NexusHub:AddTab(name)
     return attachControls(page, name)
 end
 
--- ==========================================
--- Minimize, Toggle & Full Close Logic
--- ==========================================
 local isOpen = true
 
 local function setMenuVisible(visible)
@@ -991,10 +954,6 @@ CloseBtn.Activated:Connect(function()
     destroyUI()
 end)
 
--- ==========================================
--- Universal Mouse + Touch Dragging & Resizing
--- ==========================================
--- 1. Topbar Dragging
 do
     local dragging = false
     local dragInput = nil
@@ -1035,7 +994,6 @@ do
     end))
 end
 
--- 2. Floating Round Button Drag + Tap-to-Toggle
 do
     local dragging = false
     local dragInput = nil
@@ -1090,7 +1048,6 @@ do
     end))
 end
 
--- 3. Bottom-Right Resize Handle
 do
     local resizing = false
     local resizeInput = nil
@@ -1130,20 +1087,15 @@ do
     end))
 end
 
--- Optional PC Keybind (RightShift)
 track(UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if not gameProcessed and input.KeyCode == Enum.KeyCode.RightShift then
         setMenuVisible(not isOpen)
     end
 end))
 
--- ==========================================
--- Default Tabs with Collapsible Feature Cards
--- ==========================================
 local AimbotTab = NexusHub:AddTab("aimbot")
 AimbotTab:AddSection("Aimbot")
 local AimbotGroup = AimbotTab:AddCollapsibleToggle("Enable Aimbot", false, true, function(v)
-    -- Hook your aimbot logic here
 end)
 AimbotGroup:AddToggle("Team Check", true, function(v) end)
 AimbotGroup:AddToggle("Visible Check", false, function(v) end)
@@ -1153,7 +1105,6 @@ AimbotGroup:AddSlider("Smoothness", 1, 20, 5, function(v) end)
 local ESPTab = NexusHub:AddTab("esp")
 ESPTab:AddSection("ESP")
 local ESPGroup = ESPTab:AddCollapsibleToggle("Enable ESP", false, true, function(v)
-    -- Hook your ESP logic here
 end)
 ESPGroup:AddToggle("Box ESP", true, function(v) end)
 ESPGroup:AddToggle("Name ESP", true, function(v) end)
