@@ -41,7 +41,7 @@ local function track(conn)
     return conn
 end
 
-local Theme = {
+local ocean = {
     Bg = Color3.fromRGB(11, 14, 20),
     Topbar = Color3.fromRGB(15, 19, 27),
     Sidebar = Color3.fromRGB(13, 17, 24),
@@ -55,6 +55,31 @@ local Theme = {
     TextMuted = Color3.fromRGB(142, 158, 180),
     Danger = Color3.fromRGB(239, 68, 68),
 }
+
+local themeNames = { "Ocean", "Iris", "Mint" }
+local palettes = {
+    Ocean = ocean,
+    Iris = {
+        Bg = Color3.fromHex("100F18"), Topbar = Color3.fromHex("191622"),
+        Sidebar = Color3.fromHex("15121F"), Card = Color3.fromHex("252030"),
+        SubCard = Color3.fromHex("1D1927"), Border = Color3.fromHex("463B56"),
+        Accent = Color3.fromHex("9368D7"), AccentGlow = Color3.fromHex("DEC2FF"),
+        AccentHover = Color3.fromHex("C6A1FA"), TextMuted = Color3.fromHex("B5A7C5"),
+    },
+    Mint = {
+        Bg = Color3.fromHex("0C1412"), Topbar = Color3.fromHex("111D19"),
+        Sidebar = Color3.fromHex("0F1916"), Card = Color3.fromHex("192A24"),
+        SubCard = Color3.fromHex("14211D"), Border = Color3.fromHex("324E42"),
+        Accent = Color3.fromHex("369A79"), AccentGlow = Color3.fromHex("A2F2CF"),
+        AccentHover = Color3.fromHex("72DDB1"), TextMuted = Color3.fromHex("9EBBAB"),
+    },
+}
+for _, palette in pairs(palettes) do
+    palette.Text = ocean.Text
+    palette.Danger = ocean.Danger
+    palette.Selected = palette.SubCard:Lerp(palette.Accent, 0.21)
+    palette.Hover = palette.SubCard:Lerp(palette.TextMuted, 0.11)
+end
 
 local MIN_SIZE = Vector2.new(360, 240)
 local MAX_SIZE = Vector2.new(900, 650)
@@ -133,6 +158,18 @@ if savedData then
     end
 end
 
+local theme = palettes[Config.dropdowns["settings::drop::Theme"]] or ocean
+local colorTween = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+local function setColor(object, property, role, animate)
+    object:SetAttribute("NexusTheme_" .. property, role)
+    if animate then
+        TweenService:Create(object, colorTween, { [property] = theme[role] }):Play()
+    else
+        object[property] = theme[role]
+    end
+end
+
 local function saveConfig()
     if type(getgenv) == "function" then
         getgenv().NexusHubV4_SavedConfig = Config
@@ -186,11 +223,25 @@ ScreenGui.IgnoreGuiInset = true
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = uiParent
 
+local function applyTheme(name)
+    local palette = palettes[name]
+    if not palette or theme == palette then return end
+    theme = palette
+    for _, object in ipairs(ScreenGui:GetDescendants()) do
+        for attribute, role in pairs(object:GetAttributes()) do
+            local property = attribute:match("^NexusTheme_(.+)$")
+            if property then
+                TweenService:Create(object, colorTween, { [property] = palette[role] }):Play()
+            end
+        end
+    end
+end
+
 local FloatBtn = Instance.new("ImageButton")
 FloatBtn.Name = "FloatingToggle"
 FloatBtn.Size = UDim2.fromOffset(54, 54)
 FloatBtn.Position = tableToUdim(Config.floatPos, UDim2.new(0, 20, 0.5, -27))
-FloatBtn.BackgroundColor3 = Theme.Topbar
+setColor(FloatBtn, "BackgroundColor3", "Topbar")
 FloatBtn.Image = "rbxthumb://type=Asset&id=74933954734258&w=150&h=150"
 FloatBtn.ImageTransparency = 0
 FloatBtn.ScaleType = Enum.ScaleType.Crop
@@ -203,7 +254,7 @@ FloatCorner.CornerRadius = UDim.new(1, 0)
 FloatCorner.Parent = FloatBtn
 
 local FloatStroke = Instance.new("UIStroke")
-FloatStroke.Color = Theme.AccentGlow
+setColor(FloatStroke, "Color", "AccentGlow")
 FloatStroke.Thickness = 2
 FloatStroke.Parent = FloatBtn
 
@@ -212,7 +263,7 @@ local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
 MainFrame.Size = UDim2.fromOffset(initW, initH)
 MainFrame.Position = tableToUdim(Config.mainPos, UDim2.new(0.5, -initW / 2, 0.5, -initH / 2))
-MainFrame.BackgroundColor3 = Theme.Bg
+setColor(MainFrame, "BackgroundColor3", "Bg")
 MainFrame.ClipsDescendants = true
 MainFrame.ZIndex = 10
 MainFrame.Parent = ScreenGui
@@ -222,14 +273,14 @@ MainCorner.CornerRadius = UDim.new(0, 10)
 MainCorner.Parent = MainFrame
 
 local MainStroke = Instance.new("UIStroke")
-MainStroke.Color = Theme.Border
+setColor(MainStroke, "Color", "Border")
 MainStroke.Thickness = 1.5
 MainStroke.Parent = MainFrame
 
 local Topbar = Instance.new("Frame")
 Topbar.Name = "Topbar"
 Topbar.Size = UDim2.new(1, 0, 0, 42)
-Topbar.BackgroundColor3 = Theme.Topbar
+setColor(Topbar, "BackgroundColor3", "Topbar")
 Topbar.BorderSizePixel = 0
 Topbar.ZIndex = 12
 Topbar.Parent = MainFrame
@@ -241,7 +292,7 @@ TopbarCorner.Parent = Topbar
 local TopbarBottomFix = Instance.new("Frame")
 TopbarBottomFix.Size = UDim2.new(1, 0, 0, 10)
 TopbarBottomFix.Position = UDim2.new(0, 0, 1, -10)
-TopbarBottomFix.BackgroundColor3 = Theme.Topbar
+setColor(TopbarBottomFix, "BackgroundColor3", "Topbar")
 TopbarBottomFix.BorderSizePixel = 0
 TopbarBottomFix.ZIndex = 11
 TopbarBottomFix.Parent = Topbar
@@ -249,7 +300,7 @@ TopbarBottomFix.Parent = Topbar
 local TopbarDivider = Instance.new("Frame")
 TopbarDivider.Size = UDim2.new(1, 0, 0, 1)
 TopbarDivider.Position = UDim2.new(0, 0, 1, -1)
-TopbarDivider.BackgroundColor3 = Theme.Border
+setColor(TopbarDivider, "BackgroundColor3", "Border")
 TopbarDivider.BorderSizePixel = 0
 TopbarDivider.ZIndex = 13
 TopbarDivider.Parent = Topbar
@@ -262,13 +313,13 @@ TitleLabel.BackgroundTransparency = 1
 TitleLabel.Text = "NEXUS HUB V4"
 TitleLabel.Font = Enum.Font.GothamBold
 TitleLabel.TextSize = 15
-TitleLabel.TextColor3 = Theme.Text
+setColor(TitleLabel, "TextColor3", "Text")
 TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
 TitleLabel.ZIndex = 13
 TitleLabel.Parent = Topbar
 
 local TitleAccent = Instance.new("UIStroke")
-TitleAccent.Color = Theme.AccentGlow
+setColor(TitleAccent, "Color", "AccentGlow")
 TitleAccent.Thickness = 0.5
 TitleAccent.Transparency = 0.65
 TitleAccent.Parent = TitleLabel
@@ -285,11 +336,11 @@ local function createHeaderBtn(name, text, posX, hoverColor)
     btn.Name = name
     btn.Size = UDim2.fromOffset(32, 26)
     btn.Position = UDim2.new(0, posX, 0.5, -13)
-    btn.BackgroundColor3 = Theme.Card
+    setColor(btn, "BackgroundColor3", "Card")
     btn.Text = text
     btn.Font = Enum.Font.GothamBold
     btn.TextSize = 15
-    btn.TextColor3 = Theme.Text
+    setColor(btn, "TextColor3", "Text")
     btn.AutoButtonColor = false
     btn.ZIndex = 14
     btn.Parent = ControlsHolder
@@ -299,20 +350,20 @@ local function createHeaderBtn(name, text, posX, hoverColor)
     c.Parent = btn
 
     btn.MouseEnter:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.15), { BackgroundColor3 = hoverColor }):Play()
+        setColor(btn, "BackgroundColor3", hoverColor, true)
     end)
     btn.MouseLeave:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.15), { BackgroundColor3 = Theme.Card }):Play()
+        setColor(btn, "BackgroundColor3", "Card", true)
     end)
     return btn
 end
 
-local MinimizeBtn = createHeaderBtn("MinimizeBtn", "", 6, Theme.Accent)
+local MinimizeBtn = createHeaderBtn("MinimizeBtn", "", 6, "Accent")
 local MinBar = Instance.new("Frame")
 MinBar.Size = UDim2.fromOffset(12, 2)
 MinBar.AnchorPoint = Vector2.new(0.5, 0.5)
 MinBar.Position = UDim2.fromScale(0.5, 0.5)
-MinBar.BackgroundColor3 = Theme.Text
+setColor(MinBar, "BackgroundColor3", "Text")
 MinBar.BorderSizePixel = 0
 MinBar.ZIndex = 15
 MinBar.Parent = MinimizeBtn
@@ -321,7 +372,7 @@ local MinBarCorner = Instance.new("UICorner")
 MinBarCorner.CornerRadius = UDim.new(1, 0)
 MinBarCorner.Parent = MinBar
 
-local CloseBtn = createHeaderBtn("CloseBtn", "X", 44, Theme.Danger)
+local CloseBtn = createHeaderBtn("CloseBtn", "X", 44, "Danger")
 
 local Body = Instance.new("Frame")
 Body.Name = "Body"
@@ -334,7 +385,7 @@ Body.Parent = MainFrame
 local Sidebar = Instance.new("Frame")
 Sidebar.Name = "Sidebar"
 Sidebar.Size = UDim2.new(0, 138, 1, 0)
-Sidebar.BackgroundColor3 = Theme.Sidebar
+setColor(Sidebar, "BackgroundColor3", "Sidebar")
 Sidebar.BorderSizePixel = 0
 Sidebar.ZIndex = 12
 Sidebar.Parent = Body
@@ -342,7 +393,7 @@ Sidebar.Parent = Body
 local SidebarDivider = Instance.new("Frame")
 SidebarDivider.Size = UDim2.new(0, 1, 1, 0)
 SidebarDivider.Position = UDim2.new(1, -1, 0, 0)
-SidebarDivider.BackgroundColor3 = Theme.Border
+setColor(SidebarDivider, "BackgroundColor3", "Border")
 SidebarDivider.BorderSizePixel = 0
 SidebarDivider.ZIndex = 13
 SidebarDivider.Parent = Sidebar
@@ -353,7 +404,7 @@ TabList.Size = UDim2.new(1, -12, 1, -16)
 TabList.Position = UDim2.fromOffset(6, 8)
 TabList.BackgroundTransparency = 1
 TabList.ScrollBarThickness = 2
-TabList.ScrollBarImageColor3 = Theme.Accent
+setColor(TabList, "ScrollBarImageColor3", "Accent")
 TabList.CanvasSize = UDim2.new(0, 0, 0, 0)
 TabList.AutomaticCanvasSize = Enum.AutomaticSize.Y
 TabList.ZIndex = 13
@@ -395,7 +446,7 @@ for _, spec in ipairs(gripSpecs) do
     bar.AnchorPoint = Vector2.new(0.5, 0.5)
     bar.Position = spec.pos
     bar.Rotation = -45
-    bar.BackgroundColor3 = Theme.TextMuted
+    setColor(bar, "BackgroundColor3", "TextMuted")
     bar.BorderSizePixel = 0
     bar.ZIndex = 31
     bar.Parent = ResizeHandle
@@ -409,16 +460,58 @@ end
 
 local function setGripColor(color)
     for _, bar in ipairs(gripBars) do
-        TweenService:Create(bar, TweenInfo.new(0.15), { BackgroundColor3 = color }):Play()
+        setColor(bar, "BackgroundColor3", color, true)
     end
 end
 
 ResizeHandle.MouseEnter:Connect(function()
-    setGripColor(Theme.AccentGlow)
+    setGripColor("AccentGlow")
 end)
 ResizeHandle.MouseLeave:Connect(function()
-    setGripColor(Theme.TextMuted)
+    setGripColor("TextMuted")
 end)
+
+local disclosureTween = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+local function addDisclosureIcon(button, position, open)
+    local glyph = Instance.new("Frame")
+    glyph.Name = "DisclosureIcon"
+    glyph.AnchorPoint = Vector2.new(0.5, 0.5)
+    glyph.Position = position
+    glyph.Size = UDim2.fromOffset(16, 10)
+    glyph.BackgroundTransparency = 1
+    glyph.ZIndex = button.ZIndex + 1
+    glyph.Parent = button
+
+    local arms = {}
+    for _, side in ipairs({ -1, 1 }) do
+        local arm = Instance.new("Frame")
+        arm.AnchorPoint = Vector2.new(0.5, 0.5)
+        arm.Position = UDim2.new(0.5, side * 3.5, 0.5, 0)
+        arm.Size = UDim2.fromOffset(9, 2)
+        arm.Rotation = side * (open and 32 or -32)
+        setColor(arm, "BackgroundColor3", open and "AccentHover" or "TextMuted")
+        arm.BorderSizePixel = 0
+        arm.ZIndex = glyph.ZIndex
+        arm.Parent = glyph
+
+        local cap = Instance.new("UICorner")
+        cap.CornerRadius = UDim.new(1, 0)
+        cap.Parent = arm
+        arms[side] = arm
+    end
+
+    return function(isOpen)
+        for side, arm in pairs(arms) do
+            setColor(arm, "BackgroundColor3", isOpen and "AccentHover" or "TextMuted", true)
+            TweenService:Create(arm, disclosureTween, {
+                Rotation = side * (isOpen and 32 or -32),
+            }):Play()
+        end
+    end
+end
+
+local activeSlider = nil
 
 local function attachControls(parentFrame, keyPrefix)
     local Controls = {}
@@ -430,7 +523,7 @@ local function attachControls(parentFrame, keyPrefix)
         lbl.Text = string.upper(title)
         lbl.Font = Enum.Font.GothamBold
         lbl.TextSize = 11
-        lbl.TextColor3 = Theme.TextMuted
+        setColor(lbl, "TextColor3", "TextMuted")
         lbl.TextXAlignment = Enum.TextXAlignment.Left
         lbl.ZIndex = 14
         lbl.Parent = parentFrame
@@ -444,7 +537,7 @@ local function attachControls(parentFrame, keyPrefix)
 
         local row = Instance.new("TextButton")
         row.Size = UDim2.new(1, 0, 0, 36)
-        row.BackgroundColor3 = Theme.Card
+        setColor(row, "BackgroundColor3", "Card")
         row.Text = ""
         row.AutoButtonColor = false
         row.ZIndex = 14
@@ -461,7 +554,7 @@ local function attachControls(parentFrame, keyPrefix)
         lbl.Text = text
         lbl.Font = Enum.Font.GothamMedium
         lbl.TextSize = 13
-        lbl.TextColor3 = Theme.Text
+        setColor(lbl, "TextColor3", "Text")
         lbl.TextXAlignment = Enum.TextXAlignment.Left
         lbl.ZIndex = 15
         lbl.Parent = row
@@ -469,7 +562,7 @@ local function attachControls(parentFrame, keyPrefix)
         local pill = Instance.new("Frame")
         pill.Size = UDim2.fromOffset(38, 20)
         pill.Position = UDim2.new(1, -48, 0.5, -10)
-        pill.BackgroundColor3 = state and Theme.Accent or Theme.Border
+        setColor(pill, "BackgroundColor3", state and "Accent" or "Border")
         pill.ZIndex = 15
         pill.Parent = row
 
@@ -480,7 +573,7 @@ local function attachControls(parentFrame, keyPrefix)
         local knob = Instance.new("Frame")
         knob.Size = UDim2.fromOffset(14, 14)
         knob.Position = state and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
-        knob.BackgroundColor3 = Theme.Text
+        setColor(knob, "BackgroundColor3", "Text")
         knob.ZIndex = 16
         knob.Parent = pill
 
@@ -491,9 +584,7 @@ local function attachControls(parentFrame, keyPrefix)
         local function setState(newState, skipSave)
             state = newState
             Config.toggles[toggleKey] = state
-            TweenService:Create(pill, TweenInfo.new(0.15), {
-                BackgroundColor3 = state and Theme.Accent or Theme.Border,
-            }):Play()
+            setColor(pill, "BackgroundColor3", state and "Accent" or "Border", true)
             TweenService:Create(knob, TweenInfo.new(0.15), {
                 Position = state and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7),
             }):Play()
@@ -530,9 +621,11 @@ local function attachControls(parentFrame, keyPrefix)
         local savedVal = tonumber(Config.sliders[sliderKey])
         local value = math.clamp(savedVal or defaultVal or minVal, minVal, maxVal)
 
+        local touchSize = UserInputService.TouchEnabled and 44 or 30
         local box = Instance.new("Frame")
-        box.Size = UDim2.new(1, 0, 0, 48)
-        box.BackgroundColor3 = Theme.Card
+        box.Name = text .. "_Slider"
+        box.Size = UDim2.new(1, 0, 0, 28 + touchSize)
+        setColor(box, "BackgroundColor3", "Card")
         box.ZIndex = 14
         box.Parent = parentFrame
 
@@ -547,7 +640,7 @@ local function attachControls(parentFrame, keyPrefix)
         lbl.Text = text
         lbl.Font = Enum.Font.GothamMedium
         lbl.TextSize = 12
-        lbl.TextColor3 = Theme.Text
+        setColor(lbl, "TextColor3", "Text")
         lbl.TextXAlignment = Enum.TextXAlignment.Left
         lbl.ZIndex = 15
         lbl.Parent = box
@@ -559,17 +652,26 @@ local function attachControls(parentFrame, keyPrefix)
         valLbl.Text = tostring(math.floor(value + 0.5))
         valLbl.Font = Enum.Font.GothamBold
         valLbl.TextSize = 12
-        valLbl.TextColor3 = Theme.AccentGlow
+        setColor(valLbl, "TextColor3", "AccentGlow")
         valLbl.TextXAlignment = Enum.TextXAlignment.Right
         valLbl.ZIndex = 15
         valLbl.Parent = box
 
-        local trackBar = Instance.new("TextButton")
-        trackBar.Size = UDim2.new(1, -24, 0, 8)
-        trackBar.Position = UDim2.fromOffset(12, 31)
-        trackBar.BackgroundColor3 = Theme.Border
-        trackBar.Text = ""
-        trackBar.AutoButtonColor = false
+        local hitArea = Instance.new("Frame")
+        hitArea.Name = "SliderInput"
+        hitArea.Size = UDim2.new(1, -2 * (touchSize + 4), 0, touchSize)
+        hitArea.Position = UDim2.fromOffset(touchSize + 4, 24)
+        hitArea.BackgroundTransparency = 1
+        hitArea.ZIndex = 18
+        hitArea.Parent = box
+
+        local trackBar = Instance.new("Frame")
+        trackBar.AnchorPoint = Vector2.new(0, 0.5)
+        local railInset = touchSize + 12
+        trackBar.Size = UDim2.new(1, -2 * railInset, 0, 6)
+        trackBar.Position = UDim2.fromOffset(railInset, 24 + touchSize / 2)
+        setColor(trackBar, "BackgroundColor3", "Border")
+        trackBar.BorderSizePixel = 0
         trackBar.ZIndex = 15
         trackBar.Parent = box
 
@@ -580,7 +682,7 @@ local function attachControls(parentFrame, keyPrefix)
         local pct = (maxVal > minVal) and ((value - minVal) / (maxVal - minVal)) or 0
         local fill = Instance.new("Frame")
         fill.Size = UDim2.new(pct, 0, 1, 0)
-        fill.BackgroundColor3 = Theme.Accent
+        setColor(fill, "BackgroundColor3", "Accent")
         fill.BorderSizePixel = 0
         fill.ZIndex = 16
         fill.Parent = trackBar
@@ -589,11 +691,26 @@ local function attachControls(parentFrame, keyPrefix)
         fc.CornerRadius = UDim.new(1, 0)
         fc.Parent = fill
 
+        local thumb = Instance.new("Frame")
+        thumb.Name = "Thumb"
+        thumb.AnchorPoint = Vector2.new(0.5, 0.5)
+        thumb.Position = UDim2.fromScale(pct, 0.5)
+        thumb.Size = UDim2.fromOffset(16, 16)
+        thumb.BorderSizePixel = 0
+        setColor(thumb, "BackgroundColor3", "AccentGlow")
+        thumb.ZIndex = 17
+        thumb.Parent = trackBar
+
+        local rounded = Instance.new("UICorner")
+        rounded.CornerRadius = UDim.new(1, 0)
+        rounded.Parent = thumb
+
         local function setValue(newVal, skipSave)
             value = math.clamp(math.floor(newVal + 0.5), minVal, maxVal)
             Config.sliders[sliderKey] = value
             local p = (maxVal > minVal) and ((value - minVal) / (maxVal - minVal)) or 0
             fill.Size = UDim2.new(p, 0, 1, 0)
+            thumb.Position = UDim2.fromScale(p, 0.5)
             valLbl.Text = tostring(value)
             if not skipSave then
                 saveConfig()
@@ -607,40 +724,103 @@ local function attachControls(parentFrame, keyPrefix)
             task.spawn(callback, value)
         end
 
-        local sliding = false
-        local slideInput = nil
+        for _, step in ipairs({ -1, 1 }) do
+            local button = Instance.new("TextButton")
+            button.Name = step < 0 and "Decrease" or "Increase"
+            button.Size = UDim2.fromOffset(touchSize, touchSize)
+            button.Position = step < 0 and UDim2.fromOffset(4, 24) or UDim2.new(1, -touchSize - 4, 0, 24)
+            button.BackgroundTransparency = 1
+            button.Text = step < 0 and "\u{2212}" or "+"
+            button.TextSize = 22
+            button.Font = Enum.Font.GothamMedium
+            setColor(button, "TextColor3", "AccentHover")
+            button.ZIndex = 15
+            button.Parent = box
+            button.Activated:Connect(function()
+                local nextValue = math.clamp(value + step, minVal, maxVal)
+                if not activeSlider and nextValue ~= value then
+                    setValue(nextValue, false)
+                end
+            end)
+        end
+
+        local slideInput, startPosition, lockedPage
+        local dragging = false
+        local dirty = false
 
         local function updateFromX(posX)
             local absX = trackBar.AbsolutePosition.X
             local absW = math.max(trackBar.AbsoluteSize.X, 1)
             local rel = math.clamp((posX - absX) / absW, 0, 1)
-            setValue(minVal + (maxVal - minVal) * rel, true)
+            local nextValue = math.clamp(math.floor(minVal + (maxVal - minVal) * rel + 0.5), minVal, maxVal)
+            if nextValue ~= value then
+                dirty = true
+                setValue(nextValue, true)
+            end
         end
 
-        trackBar.InputBegan:Connect(function(input)
-            if isPointerBegin(input) then
-                sliding = true
-                slideInput = input
-                updateFromX(input.Position.X)
+        local function finishGesture()
+            if not slideInput then return end
+            if lockedPage then
+                lockedPage.ScrollingEnabled = true
+                lockedPage = nil
             end
+            activeSlider, slideInput, startPosition = nil, nil, nil
+            dragging = false
+            if dirty then
+                dirty = false
+                saveConfig()
+            end
+        end
+
+        hitArea.InputBegan:Connect(function(input)
+            if activeSlider or not isPointerBegin(input) then return end
+            activeSlider = hitArea
+            slideInput = input
+            startPosition = input.Position
+            dragging = input.UserInputType == Enum.UserInputType.MouseButton1
+            if dragging then updateFromX(input.Position.X) end
         end)
 
         track(UserInputService.InputChanged:Connect(function(input)
-            if sliding and isPointerMove(input) then
-                if slideInput.UserInputType == Enum.UserInputType.Touch and input ~= slideInput then
-                    return
+            if not slideInput then return end
+            if slideInput.UserInputType == Enum.UserInputType.Touch then
+                if input ~= slideInput then return end
+                if not dragging then
+                    local dx = math.abs(input.Position.X - startPosition.X)
+                    local dy = math.abs(input.Position.Y - startPosition.Y)
+                    if math.max(dx, dy) < 8 then return end
+                    if dy >= dx then
+                        finishGesture()
+                        return
+                    end
+                    dragging = true
+                    local page = hitArea:FindFirstAncestorWhichIsA("ScrollingFrame")
+                    if page and page.ScrollingEnabled then
+                        lockedPage = page
+                        page.ScrollingEnabled = false
+                    end
                 end
-                updateFromX(input.Position.X)
+            elseif input.UserInputType ~= Enum.UserInputType.MouseMovement then
+                return
             end
+            updateFromX(input.Position.X)
         end))
 
         track(UserInputService.InputEnded:Connect(function(input)
-            if sliding and (input == slideInput or input.UserInputType == Enum.UserInputType.MouseButton1) then
-                sliding = false
-                slideInput = nil
-                saveConfig()
+            if not slideInput or input.UserInputType ~= slideInput.UserInputType then return end
+            if input.UserInputType == Enum.UserInputType.Touch then
+                if input ~= slideInput then return end
+                local dx = math.abs(input.Position.X - startPosition.X)
+                local dy = math.abs(input.Position.Y - startPosition.Y)
+                if input.UserInputState ~= Enum.UserInputState.Cancel and (dragging or dy < 8 or dx > dy) then
+                    updateFromX(input.Position.X)
+                end
             end
+            finishGesture()
         end))
+        track(UserInputService.WindowFocusReleased:Connect(finishGesture))
+        hitArea.Destroying:Connect(finishGesture)
 
         return { Set = function(v) setValue(v, false) end, Get = function() return value end }
     end
@@ -648,11 +828,11 @@ local function attachControls(parentFrame, keyPrefix)
     function Controls:AddButton(text, callback)
         local btnItem = Instance.new("TextButton")
         btnItem.Size = UDim2.new(1, 0, 0, 36)
-        btnItem.BackgroundColor3 = Theme.Card
+        setColor(btnItem, "BackgroundColor3", "Card")
         btnItem.Text = text
         btnItem.Font = Enum.Font.GothamMedium
         btnItem.TextSize = 13
-        btnItem.TextColor3 = Theme.Text
+        setColor(btnItem, "TextColor3", "Text")
         btnItem.AutoButtonColor = false
         btnItem.ZIndex = 14
         btnItem.Parent = parentFrame
@@ -662,15 +842,16 @@ local function attachControls(parentFrame, keyPrefix)
         c.Parent = btnItem
 
         local s = Instance.new("UIStroke")
-        s.Color = Theme.Border
+        setColor(s, "Color", "Border")
         s.Thickness = 1
+        s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
         s.Parent = btnItem
 
         btnItem.Activated:Connect(function()
-            TweenService:Create(btnItem, TweenInfo.new(0.08), { BackgroundColor3 = Theme.Accent }):Play()
+            setColor(btnItem, "BackgroundColor3", "Accent", true)
             task.delay(0.12, function()
                 if btnItem.Parent then
-                    TweenService:Create(btnItem, TweenInfo.new(0.15), { BackgroundColor3 = Theme.Card }):Play()
+                    setColor(btnItem, "BackgroundColor3", "Card", true)
                 end
             end)
             if callback then
@@ -702,7 +883,7 @@ local function attachControls(parentFrame, keyPrefix)
         wrapper.Name = text .. "_Dropdown"
         wrapper.Size = UDim2.new(1, 0, 0, 0)
         wrapper.AutomaticSize = Enum.AutomaticSize.Y
-        wrapper.BackgroundColor3 = Theme.SubCard
+        setColor(wrapper, "BackgroundColor3", "SubCard")
         wrapper.ClipsDescendants = true
         wrapper.ZIndex = 14
         wrapper.Parent = parentFrame
@@ -712,7 +893,7 @@ local function attachControls(parentFrame, keyPrefix)
         wc.Parent = wrapper
 
         local ws = Instance.new("UIStroke")
-        ws.Color = Theme.Border
+        setColor(ws, "Color", "Border")
         ws.Thickness = 1
         ws.Parent = wrapper
 
@@ -723,7 +904,7 @@ local function attachControls(parentFrame, keyPrefix)
 
         local headerBtn = Instance.new("TextButton")
         headerBtn.Size = UDim2.new(1, 0, 0, 38)
-        headerBtn.BackgroundColor3 = Theme.Card
+        setColor(headerBtn, "BackgroundColor3", "Card")
         headerBtn.Text = ""
         headerBtn.AutoButtonColor = false
         headerBtn.LayoutOrder = 1
@@ -741,34 +922,26 @@ local function attachControls(parentFrame, keyPrefix)
         titleLbl.Text = text
         titleLbl.Font = Enum.Font.GothamMedium
         titleLbl.TextSize = 13
-        titleLbl.TextColor3 = Theme.Text
+        setColor(titleLbl, "TextColor3", "Text")
         titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+        titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
         titleLbl.ZIndex = 16
         titleLbl.Parent = headerBtn
 
         local selectedLbl = Instance.new("TextLabel")
-        selectedLbl.Size = UDim2.new(0.45, -34, 1, 0)
+        selectedLbl.Size = UDim2.new(0.45, -40, 1, 0)
         selectedLbl.Position = UDim2.new(0.55, 0, 0, 0)
         selectedLbl.BackgroundTransparency = 1
         selectedLbl.Text = tostring(selected)
         selectedLbl.Font = Enum.Font.GothamSemibold
         selectedLbl.TextSize = 12
-        selectedLbl.TextColor3 = Theme.AccentGlow
+        setColor(selectedLbl, "TextColor3", "AccentGlow")
         selectedLbl.TextXAlignment = Enum.TextXAlignment.Right
         selectedLbl.TextTruncate = Enum.TextTruncate.AtEnd
         selectedLbl.ZIndex = 16
         selectedLbl.Parent = headerBtn
 
-        local chevron = Instance.new("TextLabel")
-        chevron.Size = UDim2.fromOffset(20, 20)
-        chevron.Position = UDim2.new(1, -28, 0.5, -10)
-        chevron.BackgroundTransparency = 1
-        chevron.Text = "v"
-        chevron.Font = Enum.Font.GothamBold
-        chevron.TextSize = 12
-        chevron.TextColor3 = Theme.TextMuted
-        chevron.ZIndex = 16
-        chevron.Parent = headerBtn
+        local updateIcon = addDisclosureIcon(headerBtn, UDim2.new(1, -20, 0.5, 0), isDropOpen)
 
         local optClip = Instance.new("Frame")
         optClip.Size = UDim2.new(1, 0, 0, 0)
@@ -788,18 +961,16 @@ local function attachControls(parentFrame, keyPrefix)
 
         local optLayout = Instance.new("UIListLayout")
         optLayout.SortOrder = Enum.SortOrder.LayoutOrder
-        optLayout.Padding = UDim.new(0, 4)
+        optLayout.Padding = UDim.new(0, 2)
         optLayout.Parent = optInner
 
-        local optionBtns = {}
+        local paintOptions = {}
 
         local function setDropOpen(openState)
             isDropOpen = openState
             local targetH = isDropOpen and (optLayout.AbsoluteContentSize.Y + 12) or 0
-            TweenService:Create(chevron, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-                Rotation = isDropOpen and 180 or 0,
-                TextColor3 = isDropOpen and Theme.AccentGlow or Theme.TextMuted,
-            }):Play()
+            updateIcon(isDropOpen)
+            setColor(ws, "Color", isDropOpen and "Accent" or "Border", true)
             TweenService:Create(optClip, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
                 Size = UDim2.new(1, 0, 0, targetH),
             }):Play()
@@ -809,12 +980,8 @@ local function attachControls(parentFrame, keyPrefix)
             selected = optValue
             Config.dropdowns[dropKey] = selected
             selectedLbl.Text = tostring(selected)
-            for val, b in pairs(optionBtns) do
-                local active = (val == selected)
-                TweenService:Create(b, TweenInfo.new(0.12), {
-                    BackgroundColor3 = active and Theme.Accent or Theme.Card,
-                    TextColor3 = active and Theme.Text or Theme.TextMuted,
-                }):Play()
+            for _, paint in ipairs(paintOptions) do
+                paint(true)
             end
             if not skipSave then
                 saveConfig()
@@ -824,14 +991,12 @@ local function attachControls(parentFrame, keyPrefix)
             end
         end
 
-        for _, opt in ipairs(list) do
+        for index, opt in ipairs(list) do
             local optBtn = Instance.new("TextButton")
-            optBtn.Size = UDim2.new(1, 0, 0, 28)
-            optBtn.BackgroundColor3 = (opt == selected) and Theme.Accent or Theme.Card
-            optBtn.Text = tostring(opt)
-            optBtn.Font = Enum.Font.GothamMedium
-            optBtn.TextSize = 12
-            optBtn.TextColor3 = (opt == selected) and Theme.Text or Theme.TextMuted
+            optBtn.Name = "Option_" .. tostring(opt)
+            optBtn.Size = UDim2.new(1, 0, 0, 32)
+            optBtn.LayoutOrder = index
+            optBtn.Text = ""
             optBtn.AutoButtonColor = false
             optBtn.ZIndex = 15
             optBtn.Parent = optInner
@@ -840,7 +1005,64 @@ local function attachControls(parentFrame, keyPrefix)
             oc.CornerRadius = UDim.new(0, 6)
             oc.Parent = optBtn
 
-            optionBtns[opt] = optBtn
+            local inset = 10
+            if list == themeNames then
+                local swatch = Instance.new("Frame")
+                swatch.AnchorPoint = Vector2.new(0, 0.5)
+                swatch.Position = UDim2.new(0, inset, 0.5, 0)
+                swatch.Size = UDim2.fromOffset(9, 9)
+                swatch.BackgroundColor3 = palettes[opt].AccentHover
+                swatch.BorderSizePixel = 0
+                swatch.ZIndex = 16
+                swatch.Parent = optBtn
+
+                local corner = Instance.new("UICorner")
+                corner.CornerRadius = UDim.new(1, 0)
+                corner.Parent = swatch
+                inset = 27
+            end
+
+            local label = Instance.new("TextLabel")
+            label.Size = UDim2.new(1, -inset - 34, 1, 0)
+            label.Position = UDim2.fromOffset(inset, 0)
+            label.BackgroundTransparency = 1
+            label.Font = Enum.Font.GothamMedium
+            label.TextSize = 13
+            label.Text = tostring(opt)
+            label.TextXAlignment = Enum.TextXAlignment.Left
+            label.TextTruncate = Enum.TextTruncate.AtEnd
+            label.ZIndex = 16
+            label.Parent = optBtn
+
+            local check = Instance.new("TextLabel")
+            check.Name = "SelectedMark"
+            check.Size = UDim2.fromOffset(18, 18)
+            check.Position = UDim2.new(1, -26, 0.5, -9)
+            check.BackgroundTransparency = 1
+            check.Text = "\u{2713}"
+            check.Font = Enum.Font.GothamBold
+            check.TextSize = 14
+            setColor(check, "TextColor3", "AccentHover")
+            check.ZIndex = 16
+            check.Parent = optBtn
+
+            local hovered = false
+            local function paint(animate)
+                local active = opt == selected
+                check.Visible = active
+                setColor(optBtn, "BackgroundColor3", active and "Selected" or (hovered and "Hover" or "SubCard"), animate)
+                setColor(label, "TextColor3", (active or hovered) and "Text" or "TextMuted", animate)
+            end
+            table.insert(paintOptions, paint)
+            paint(false)
+            optBtn.MouseEnter:Connect(function()
+                hovered = true
+                paint(true)
+            end)
+            optBtn.MouseLeave:Connect(function()
+                hovered = false
+                paint(true)
+            end)
 
             optBtn.Activated:Connect(function()
                 setSelected(opt, false)
@@ -875,7 +1097,7 @@ local function attachControls(parentFrame, keyPrefix)
         wrapper.Name = text .. "_Collapsible"
         wrapper.Size = UDim2.new(1, 0, 0, 0)
         wrapper.AutomaticSize = Enum.AutomaticSize.Y
-        wrapper.BackgroundColor3 = Theme.SubCard
+        setColor(wrapper, "BackgroundColor3", "SubCard")
         wrapper.ClipsDescendants = true
         wrapper.ZIndex = 14
         wrapper.Parent = parentFrame
@@ -885,7 +1107,7 @@ local function attachControls(parentFrame, keyPrefix)
         wc.Parent = wrapper
 
         local ws = Instance.new("UIStroke")
-        ws.Color = Theme.Border
+        setColor(ws, "Color", "Border")
         ws.Thickness = 1
         ws.Parent = wrapper
 
@@ -897,7 +1119,7 @@ local function attachControls(parentFrame, keyPrefix)
         local header = Instance.new("Frame")
         header.Name = "Header"
         header.Size = UDim2.new(1, 0, 0, 40)
-        header.BackgroundColor3 = Theme.Card
+        setColor(header, "BackgroundColor3", "Card")
         header.BorderSizePixel = 0
         header.LayoutOrder = 1
         header.ZIndex = 15
@@ -914,7 +1136,7 @@ local function attachControls(parentFrame, keyPrefix)
         titleBtn.Text = text
         titleBtn.Font = Enum.Font.GothamSemibold
         titleBtn.TextSize = 13
-        titleBtn.TextColor3 = Theme.Text
+        setColor(titleBtn, "TextColor3", "Text")
         titleBtn.TextXAlignment = Enum.TextXAlignment.Left
         titleBtn.ZIndex = 16
         titleBtn.Parent = header
@@ -922,7 +1144,7 @@ local function attachControls(parentFrame, keyPrefix)
         local toggleBtn = Instance.new("TextButton")
         toggleBtn.Size = UDim2.fromOffset(38, 20)
         toggleBtn.Position = UDim2.new(1, -76, 0.5, -10)
-        toggleBtn.BackgroundColor3 = enabled and Theme.Accent or Theme.Border
+        setColor(toggleBtn, "BackgroundColor3", enabled and "Accent" or "Border")
         toggleBtn.Text = ""
         toggleBtn.AutoButtonColor = false
         toggleBtn.ZIndex = 16
@@ -935,7 +1157,7 @@ local function attachControls(parentFrame, keyPrefix)
         local knob = Instance.new("Frame")
         knob.Size = UDim2.fromOffset(14, 14)
         knob.Position = enabled and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
-        knob.BackgroundColor3 = Theme.Text
+        setColor(knob, "BackgroundColor3", "Text")
         knob.ZIndex = 17
         knob.Parent = toggleBtn
 
@@ -945,21 +1167,15 @@ local function attachControls(parentFrame, keyPrefix)
 
         local arrowBtn = Instance.new("TextButton")
         arrowBtn.Name = "ExpandArrow"
-        arrowBtn.Size = UDim2.fromOffset(28, 28)
-        arrowBtn.Position = UDim2.new(1, -34, 0.5, -14)
-        arrowBtn.BackgroundColor3 = Theme.SubCard
-        arrowBtn.Text = "v"
-        arrowBtn.Font = Enum.Font.GothamBold
-        arrowBtn.TextSize = 13
-        arrowBtn.TextColor3 = expanded and Theme.AccentGlow or Theme.TextMuted
-        arrowBtn.Rotation = expanded and 180 or 0
+        arrowBtn.Size = UDim2.fromOffset(36, 40)
+        arrowBtn.Position = UDim2.new(1, -38, 0, 0)
+        arrowBtn.BackgroundTransparency = 1
+        arrowBtn.Text = ""
         arrowBtn.AutoButtonColor = false
         arrowBtn.ZIndex = 16
         arrowBtn.Parent = header
 
-        local ac = Instance.new("UICorner")
-        ac.CornerRadius = UDim.new(0, 6)
-        ac.Parent = arrowBtn
+        local updateIcon = addDisclosureIcon(arrowBtn, UDim2.fromScale(0.5, 0.5), expanded)
 
         local bodyClip = Instance.new("Frame")
         bodyClip.Name = "BodyClip"
@@ -1004,10 +1220,7 @@ local function attachControls(parentFrame, keyPrefix)
         local function setExpanded(newExp, skipSave)
             expanded = newExp
             Config.expanded[expandKey] = expanded
-            TweenService:Create(arrowBtn, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-                Rotation = expanded and 180 or 0,
-                TextColor3 = expanded and Theme.AccentGlow or Theme.TextMuted,
-            }):Play()
+            updateIcon(expanded)
             refreshHeight(true)
             if not skipSave then
                 saveConfig()
@@ -1017,9 +1230,7 @@ local function attachControls(parentFrame, keyPrefix)
         local function setEnabled(newState, skipSave)
             enabled = newState
             Config.toggles[toggleKey] = enabled
-            TweenService:Create(toggleBtn, TweenInfo.new(0.15), {
-                BackgroundColor3 = enabled and Theme.Accent or Theme.Border,
-            }):Play()
+            setColor(toggleBtn, "BackgroundColor3", enabled and "Accent" or "Border", true)
             TweenService:Create(knob, TweenInfo.new(0.15), {
                 Position = enabled and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7),
             }):Play()
@@ -1078,10 +1289,8 @@ local function selectTab(tabObj, skipSave)
     for _, t in ipairs(tabs) do
         local isSelected = (t == tabObj)
         t.Page.Visible = isSelected
-        TweenService:Create(t.Button, TweenInfo.new(0.15), {
-            BackgroundColor3 = isSelected and Theme.Accent or Theme.Card,
-            TextColor3 = isSelected and Theme.Text or Theme.TextMuted,
-        }):Play()
+        setColor(t.Button, "BackgroundColor3", isSelected and "Selected" or "Card", true)
+        setColor(t.Button, "TextColor3", isSelected and "AccentGlow" or "TextMuted", true)
     end
     activeTab = tabObj
     if not skipSave then
@@ -1096,11 +1305,11 @@ function NexusHub:AddTab(name)
     local btn = Instance.new("TextButton")
     btn.Name = name .. "TabBtn"
     btn.Size = UDim2.new(1, 0, 0, 34)
-    btn.BackgroundColor3 = Theme.Card
+    setColor(btn, "BackgroundColor3", "Card")
     btn.Text = name
     btn.Font = Enum.Font.GothamSemibold
     btn.TextSize = 13
-    btn.TextColor3 = Theme.TextMuted
+    setColor(btn, "TextColor3", "TextMuted")
     btn.AutoButtonColor = false
     btn.ZIndex = 14
     btn.Parent = TabList
@@ -1115,7 +1324,7 @@ function NexusHub:AddTab(name)
     page.Position = UDim2.fromOffset(10, 10)
     page.BackgroundTransparency = 1
     page.ScrollBarThickness = 3
-    page.ScrollBarImageColor3 = Theme.Accent
+    setColor(page, "ScrollBarImageColor3", "Accent")
     page.CanvasSize = UDim2.new(0, 0, 0, 0)
     page.AutomaticCanvasSize = Enum.AutomaticSize.Y
     page.Visible = false
@@ -1292,7 +1501,7 @@ do
             resizeInput = input
             resizeStart = input.Position
             startSize = Vector2.new(MainFrame.AbsoluteSize.X, MainFrame.AbsoluteSize.Y)
-            setGripColor(Theme.AccentGlow)
+            setGripColor("AccentGlow")
         end
     end)
 
@@ -1312,7 +1521,7 @@ do
         if resizing and (input == resizeInput or input.UserInputType == Enum.UserInputType.MouseButton1) then
             resizing = false
             resizeInput = nil
-            setGripColor(Theme.TextMuted)
+            setGripColor("TextMuted")
             Config.mainSize = { MainFrame.AbsoluteSize.X, MainFrame.AbsoluteSize.Y }
             saveConfig()
         end
@@ -1359,6 +1568,7 @@ end)
 
 local SettingsTab = NexusHub:AddTab("settings")
 SettingsTab:AddSection("UI Settings")
+SettingsTab:AddDropdown("Theme", themeNames, "Ocean", applyTheme)
 SettingsTab:AddButton("Minimize UI (-)", function()
     setMenuVisible(false)
 end)
