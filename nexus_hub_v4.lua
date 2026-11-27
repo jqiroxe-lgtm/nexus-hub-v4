@@ -424,51 +424,52 @@ ContentArea.ZIndex = 12
 ContentArea.Parent = Body
 
 local ResizeHandle = Instance.new("TextButton")
+local gripSize = UserInputService.TouchEnabled and 44 or 28
 ResizeHandle.Name = "ResizeHandle"
-ResizeHandle.Size = UDim2.fromOffset(24, 24)
-ResizeHandle.Position = UDim2.new(1, -26, 1, -26)
+ResizeHandle.Size = UDim2.fromOffset(gripSize, gripSize)
+ResizeHandle.AnchorPoint = Vector2.new(1, 1)
+ResizeHandle.Position = UDim2.fromScale(1, 1)
 ResizeHandle.BackgroundTransparency = 1
 ResizeHandle.Text = ""
 ResizeHandle.AutoButtonColor = false
 ResizeHandle.ZIndex = 30
 ResizeHandle.Parent = MainFrame
 
-local gripBars = {}
-local gripSpecs = {
-    { len = 14, pos = UDim2.fromOffset(10, 10) },
-    { len = 9,  pos = UDim2.fromOffset(14, 14) },
-    { len = 4,  pos = UDim2.fromOffset(18, 18) },
-}
+local gripDots = {}
+for row = 0, 2 do
+    for col = 0, 2 - row do
+        local dot = Instance.new("Frame")
+        dot.Size = UDim2.fromOffset(3, 3)
+        dot.AnchorPoint = Vector2.new(0.5, 0.5)
+        dot.Position = UDim2.new(1, -8 - col * 5, 1, -8 - row * 5)
+        dot.BorderSizePixel = 0
+        setColor(dot, "BackgroundColor3", "TextMuted")
+        dot.ZIndex = 31
+        dot.Parent = ResizeHandle
 
-for _, spec in ipairs(gripSpecs) do
-    local bar = Instance.new("Frame")
-    bar.Size = UDim2.fromOffset(spec.len, 2)
-    bar.AnchorPoint = Vector2.new(0.5, 0.5)
-    bar.Position = spec.pos
-    bar.Rotation = -45
-    setColor(bar, "BackgroundColor3", "TextMuted")
-    bar.BorderSizePixel = 0
-    bar.ZIndex = 31
-    bar.Parent = ResizeHandle
-
-    local bc = Instance.new("UICorner")
-    bc.CornerRadius = UDim.new(1, 0)
-    bc.Parent = bar
-
-    table.insert(gripBars, bar)
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(1, 0)
+        corner.Parent = dot
+        table.insert(gripDots, dot)
+    end
 end
 
-local function setGripColor(color)
-    for _, bar in ipairs(gripBars) do
-        setColor(bar, "BackgroundColor3", color, true)
+local gripHovered = false
+local resizeInput = nil
+local function updateGrip()
+    local role = (gripHovered or resizeInput) and "AccentGlow" or "TextMuted"
+    for _, dot in ipairs(gripDots) do
+        setColor(dot, "BackgroundColor3", role, true)
     end
 end
 
 ResizeHandle.MouseEnter:Connect(function()
-    setGripColor("AccentGlow")
+    gripHovered = true
+    updateGrip()
 end)
 ResizeHandle.MouseLeave:Connect(function()
-    setGripColor("TextMuted")
+    gripHovered = false
+    updateGrip()
 end)
 
 local disclosureTween = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -862,10 +863,10 @@ local function attachControls(parentFrame, keyPrefix)
         return btnItem
     end
 
-    function Controls:AddDropdown(text, options, defaultVal, callback)
+    local function makeDropdown(text, options, defaultVal, callback, swatches, remember)
         local dropKey = keyPrefix .. "::drop::" .. text
         local list = (type(options) == "table" and #options > 0) and options or { "None" }
-        local savedChoice = Config.dropdowns[dropKey]
+        local savedChoice = if remember then Config.dropdowns[dropKey] else nil
         local selected = list[1]
 
         for _, opt in ipairs(list) do
@@ -903,7 +904,7 @@ local function attachControls(parentFrame, keyPrefix)
         wLayout.Parent = wrapper
 
         local headerBtn = Instance.new("TextButton")
-        headerBtn.Size = UDim2.new(1, 0, 0, 38)
+        headerBtn.Size = UDim2.new(1, 0, 0, swatches and 44 or 38)
         setColor(headerBtn, "BackgroundColor3", "Card")
         headerBtn.Text = ""
         headerBtn.AutoButtonColor = false
@@ -915,9 +916,28 @@ local function attachControls(parentFrame, keyPrefix)
         hc.CornerRadius = UDim.new(0, 7)
         hc.Parent = headerBtn
 
+        local function addSample(parent, color)
+            local sample = Instance.new("Frame")
+            sample.Name = "ColorSample"
+            sample.AnchorPoint = Vector2.new(0, 0.5)
+            sample.Position = UDim2.new(0, 10, 0.5, 0)
+            sample.Size = UDim2.fromOffset(18, 18)
+            sample.BackgroundColor3 = color
+            sample.BorderSizePixel = 0
+            sample.ZIndex = 16
+            sample.Parent = parent
+
+            local corner = Instance.new("UICorner")
+            corner.CornerRadius = UDim.new(0, 5)
+            corner.Parent = sample
+            return sample
+        end
+
+        local currentSample = swatches and addSample(headerBtn, swatches[selected])
+        local titleInset = currentSample and 36 or 12
         local titleLbl = Instance.new("TextLabel")
-        titleLbl.Size = UDim2.new(0.55, -12, 1, 0)
-        titleLbl.Position = UDim2.fromOffset(12, 0)
+        titleLbl.Size = UDim2.new(0.55, -titleInset, 1, 0)
+        titleLbl.Position = UDim2.fromOffset(titleInset, 0)
         titleLbl.BackgroundTransparency = 1
         titleLbl.Text = text
         titleLbl.Font = Enum.Font.GothamMedium
@@ -959,31 +979,51 @@ local function attachControls(parentFrame, keyPrefix)
         optInner.ZIndex = 14
         optInner.Parent = optClip
 
-        local optLayout = Instance.new("UIListLayout")
+        local optLayout = Instance.new(swatches and "UIGridLayout" or "UIListLayout")
         optLayout.SortOrder = Enum.SortOrder.LayoutOrder
-        optLayout.Padding = UDim.new(0, 2)
+        if swatches then
+            optLayout.CellPadding = UDim2.fromOffset(6, 4)
+            local function fitSwatches()
+                local twoColumns = optInner.AbsoluteSize.X >= 252
+                optLayout.CellSize = twoColumns and UDim2.new(0.5, -3, 0, 44) or UDim2.new(1, 0, 0, 44)
+            end
+            fitSwatches()
+            optInner:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitSwatches)
+        else
+            optLayout.Padding = UDim.new(0, 2)
+        end
         optLayout.Parent = optInner
 
         local paintOptions = {}
 
-        local function setDropOpen(openState)
-            isDropOpen = openState
+        local function resizeList()
             local targetH = isDropOpen and (optLayout.AbsoluteContentSize.Y + 12) or 0
-            updateIcon(isDropOpen)
-            setColor(ws, "Color", isDropOpen and "Accent" or "Border", true)
             TweenService:Create(optClip, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
                 Size = UDim2.new(1, 0, 0, targetH),
             }):Play()
         end
 
+        optLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+            if isDropOpen then resizeList() end
+        end)
+
+        local function setDropOpen(openState)
+            isDropOpen = openState
+            updateIcon(isDropOpen)
+            setColor(ws, "Color", isDropOpen and "Accent" or "Border", true)
+            resizeList()
+        end
+
         local function setSelected(optValue, skipSave)
+            if swatches and not swatches[optValue] then return end
             selected = optValue
-            Config.dropdowns[dropKey] = selected
+            if remember then Config.dropdowns[dropKey] = selected end
+            if currentSample then currentSample.BackgroundColor3 = swatches[selected] end
             selectedLbl.Text = tostring(selected)
             for _, paint in ipairs(paintOptions) do
                 paint(true)
             end
-            if not skipSave then
+            if remember and not skipSave then
                 saveConfig()
             end
             if callback then
@@ -1006,20 +1046,9 @@ local function attachControls(parentFrame, keyPrefix)
             oc.Parent = optBtn
 
             local inset = 10
-            if list == themeNames then
-                local swatch = Instance.new("Frame")
-                swatch.AnchorPoint = Vector2.new(0, 0.5)
-                swatch.Position = UDim2.new(0, inset, 0.5, 0)
-                swatch.Size = UDim2.fromOffset(9, 9)
-                swatch.BackgroundColor3 = palettes[opt].AccentHover
-                swatch.BorderSizePixel = 0
-                swatch.ZIndex = 16
-                swatch.Parent = optBtn
-
-                local corner = Instance.new("UICorner")
-                corner.CornerRadius = UDim.new(1, 0)
-                corner.Parent = swatch
-                inset = 27
+            if swatches then
+                addSample(optBtn, swatches[opt])
+                inset = 36
             end
 
             local label = Instance.new("TextLabel")
@@ -1070,7 +1099,7 @@ local function attachControls(parentFrame, keyPrefix)
             end)
         end
 
-        if callback then
+        if callback and remember then
             task.spawn(callback, selected)
         end
 
@@ -1082,6 +1111,33 @@ local function attachControls(parentFrame, keyPrefix)
             Set = function(v) setSelected(v, false) end,
             Get = function() return selected end,
         }
+    end
+
+    function Controls:AddDropdown(text, options, defaultVal, callback)
+        local swatches
+        if options == themeNames then
+            swatches = {}
+            for _, name in ipairs(themeNames) do swatches[name] = palettes[name].AccentHover end
+        end
+        return makeDropdown(text, options, defaultVal, callback, swatches, true)
+    end
+
+    function Controls:AddColorPicker(text, presets, currentColor, onChange)
+        local names, swatches = {}, {}
+        local selected
+        for _, preset in ipairs(presets) do
+            table.insert(names, preset.Name)
+            swatches[preset.Name] = preset.Color
+            if preset.Color:ToHex() == currentColor:ToHex() then selected = preset.Name end
+        end
+        if not selected then
+            selected = "#" .. currentColor:ToHex()
+            table.insert(names, 1, selected)
+            swatches[selected] = currentColor
+        end
+        return makeDropdown(text, names, selected, function(name)
+            if onChange then onChange(swatches[name]) end
+        end, swatches, false)
     end
 
     function Controls:AddCollapsibleToggle(text, defaultEnabled, defaultExpanded, callback)
@@ -1286,13 +1342,13 @@ local tabs = {}
 local activeTab = nil
 
 local function selectTab(tabObj, skipSave)
+    activeTab = tabObj
     for _, t in ipairs(tabs) do
         local isSelected = (t == tabObj)
         t.Page.Visible = isSelected
-        setColor(t.Button, "BackgroundColor3", isSelected and "Selected" or "Card", true)
-        setColor(t.Button, "TextColor3", isSelected and "AccentGlow" or "TextMuted", true)
+        setColor(t.Button, "BackgroundColor3", isSelected and "Selected" or "Card", not skipSave)
+        setColor(t.Button, "TextColor3", isSelected and "AccentGlow" or "TextMuted", not skipSave)
     end
-    activeTab = tabObj
     if not skipSave then
         Config.activeTab = tabObj.Name
         saveConfig()
@@ -1320,7 +1376,7 @@ function NexusHub:AddTab(name)
 
     local page = Instance.new("ScrollingFrame")
     page.Name = name .. "Page"
-    page.Size = UDim2.new(1, -20, 1, -26)
+    page.Size = UDim2.new(1, -20, 1, -10 - gripSize)
     page.Position = UDim2.fromOffset(10, 10)
     page.BackgroundTransparency = 1
     page.ScrollBarThickness = 3
@@ -1343,7 +1399,13 @@ function NexusHub:AddTab(name)
         selectTab(tabObj, false)
     end)
 
-    if Config.activeTab == name or (#tabs == 1 and activeTab == nil) then
+    page:GetPropertyChangedSignal("Visible"):Connect(function()
+        if page.Visible and btn.Visible and activeTab ~= tabObj then
+            selectTab(tabObj, false)
+        end
+    end)
+
+    if Config.activeTab == name or not activeTab or not activeTab.Button.Visible then
         selectTab(tabObj, true)
     end
 
@@ -1490,26 +1552,21 @@ do
 end
 
 do
-    local resizing = false
-    local resizeInput = nil
     local resizeStart = nil
     local startSize = nil
 
     ResizeHandle.InputBegan:Connect(function(input)
-        if isPointerBegin(input) then
-            resizing = true
+        if not resizeInput and isPointerBegin(input) then
             resizeInput = input
             resizeStart = input.Position
             startSize = Vector2.new(MainFrame.AbsoluteSize.X, MainFrame.AbsoluteSize.Y)
-            setGripColor("AccentGlow")
+            updateGrip()
         end
     end)
 
     track(UserInputService.InputChanged:Connect(function(input)
-        if resizing and isPointerMove(input) then
-            if resizeInput.UserInputType == Enum.UserInputType.Touch and input ~= resizeInput then
-                return
-            end
+        if resizeInput and ((resizeInput.UserInputType == Enum.UserInputType.Touch and input == resizeInput)
+            or (resizeInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)) then
             local delta = input.Position - resizeStart
             local newW = math.clamp(startSize.X + delta.X, MIN_SIZE.X, MAX_SIZE.X)
             local newH = math.clamp(startSize.Y + delta.Y, MIN_SIZE.Y, MAX_SIZE.Y)
@@ -1517,15 +1574,21 @@ do
         end
     end))
 
+    local function finishResize()
+        if not resizeInput then return end
+        resizeInput = nil
+        updateGrip()
+        Config.mainSize = { MainFrame.AbsoluteSize.X, MainFrame.AbsoluteSize.Y }
+        saveConfig()
+    end
+
     track(UserInputService.InputEnded:Connect(function(input)
-        if resizing and (input == resizeInput or input.UserInputType == Enum.UserInputType.MouseButton1) then
-            resizing = false
-            resizeInput = nil
-            setGripColor("TextMuted")
-            Config.mainSize = { MainFrame.AbsoluteSize.X, MainFrame.AbsoluteSize.Y }
-            saveConfig()
+        if input == resizeInput or (resizeInput and resizeInput.UserInputType == Enum.UserInputType.MouseButton1
+            and input.UserInputType == Enum.UserInputType.MouseButton1) then
+            finishResize()
         end
     end))
+    track(UserInputService.WindowFocusReleased:Connect(finishResize))
 end
 
 track(UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -1556,7 +1619,7 @@ ESPGroup:AddSlider("Max Distance", 50, 2000, 500, function(v) end)
 
 local MiscTab = NexusHub:AddTab("misc")
 MiscTab:AddSection("Misc")
-MiscTab:AddButton("Reset Window Size & Position", function()
+MiscTab:AddButton("Reset Window Size & Positiony", function()
     MainFrame.Size = UDim2.fromOffset(DEFAULT_SIZE.X, DEFAULT_SIZE.Y)
     MainFrame.Position = UDim2.new(0.5, -DEFAULT_SIZE.X / 2, 0.5, -DEFAULT_SIZE.Y / 2)
     FloatBtn.Position = UDim2.new(0, 20, 0.5, -27)
