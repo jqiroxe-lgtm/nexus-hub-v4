@@ -69,6 +69,7 @@ local Config = {
     toggles = {},
     expanded = {},
     sliders = {},
+    dropdowns = {},
 }
 
 local function loadConfig()
@@ -124,6 +125,9 @@ if savedData then
     end
     if type(savedData.sliders) == "table" then
         Config.sliders = savedData.sliders
+    end
+    if type(savedData.dropdowns) == "table" then
+        Config.dropdowns = savedData.dropdowns
     end
 end
 
@@ -301,7 +305,20 @@ local function createHeaderBtn(name, text, posX, hoverColor)
     return btn
 end
 
-local MinimizeBtn = createHeaderBtn("MinimizeBtn", "â€”", 6, Theme.Accent)
+local MinimizeBtn = createHeaderBtn("MinimizeBtn", "", 6, Theme.Accent)
+local MinBar = Instance.new("Frame")
+MinBar.Size = UDim2.fromOffset(12, 2)
+MinBar.AnchorPoint = Vector2.new(0.5, 0.5)
+MinBar.Position = UDim2.fromScale(0.5, 0.5)
+MinBar.BackgroundColor3 = Theme.Text
+MinBar.BorderSizePixel = 0
+MinBar.ZIndex = 15
+MinBar.Parent = MinimizeBtn
+
+local MinBarCorner = Instance.new("UICorner")
+MinBarCorner.CornerRadius = UDim.new(1, 0)
+MinBarCorner.Parent = MinBar
+
 local CloseBtn = createHeaderBtn("CloseBtn", "X", 44, Theme.Danger)
 
 local Body = Instance.new("Frame")
@@ -651,6 +668,187 @@ local function attachControls(parentFrame, keyPrefix)
         end)
 
         return btnItem
+    end
+
+    function Controls:AddDropdown(text, options, defaultVal, callback)
+        local dropKey = keyPrefix .. "::drop::" .. text
+        local list = (type(options) == "table" and #options > 0) and options or { "None" }
+        local savedChoice = Config.dropdowns[dropKey]
+        local selected = list[1]
+
+        for _, opt in ipairs(list) do
+            if opt == savedChoice then
+                selected = opt
+                break
+            elseif savedChoice == nil and opt == defaultVal then
+                selected = opt
+            end
+        end
+
+        local isDropOpen = false
+
+        local wrapper = Instance.new("Frame")
+        wrapper.Name = text .. "_Dropdown"
+        wrapper.Size = UDim2.new(1, 0, 0, 0)
+        wrapper.AutomaticSize = Enum.AutomaticSize.Y
+        wrapper.BackgroundColor3 = Theme.SubCard
+        wrapper.ClipsDescendants = true
+        wrapper.ZIndex = 14
+        wrapper.Parent = parentFrame
+
+        local wc = Instance.new("UICorner")
+        wc.CornerRadius = UDim.new(0, 7)
+        wc.Parent = wrapper
+
+        local ws = Instance.new("UIStroke")
+        ws.Color = Theme.Border
+        ws.Thickness = 1
+        ws.Parent = wrapper
+
+        local wLayout = Instance.new("UIListLayout")
+        wLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        wLayout.Padding = UDim.new(0, 0)
+        wLayout.Parent = wrapper
+
+        local headerBtn = Instance.new("TextButton")
+        headerBtn.Size = UDim2.new(1, 0, 0, 38)
+        headerBtn.BackgroundColor3 = Theme.Card
+        headerBtn.Text = ""
+        headerBtn.AutoButtonColor = false
+        headerBtn.LayoutOrder = 1
+        headerBtn.ZIndex = 15
+        headerBtn.Parent = wrapper
+
+        local hc = Instance.new("UICorner")
+        hc.CornerRadius = UDim.new(0, 7)
+        hc.Parent = headerBtn
+
+        local titleLbl = Instance.new("TextLabel")
+        titleLbl.Size = UDim2.new(0.55, -12, 1, 0)
+        titleLbl.Position = UDim2.fromOffset(12, 0)
+        titleLbl.BackgroundTransparency = 1
+        titleLbl.Text = text
+        titleLbl.Font = Enum.Font.GothamMedium
+        titleLbl.TextSize = 13
+        titleLbl.TextColor3 = Theme.Text
+        titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+        titleLbl.ZIndex = 16
+        titleLbl.Parent = headerBtn
+
+        local selectedLbl = Instance.new("TextLabel")
+        selectedLbl.Size = UDim2.new(0.45, -34, 1, 0)
+        selectedLbl.Position = UDim2.new(0.55, 0, 0, 0)
+        selectedLbl.BackgroundTransparency = 1
+        selectedLbl.Text = tostring(selected)
+        selectedLbl.Font = Enum.Font.GothamSemibold
+        selectedLbl.TextSize = 12
+        selectedLbl.TextColor3 = Theme.AccentGlow
+        selectedLbl.TextXAlignment = Enum.TextXAlignment.Right
+        selectedLbl.TextTruncate = Enum.TextTruncate.AtEnd
+        selectedLbl.ZIndex = 16
+        selectedLbl.Parent = headerBtn
+
+        local chevron = Instance.new("TextLabel")
+        chevron.Size = UDim2.fromOffset(20, 20)
+        chevron.Position = UDim2.new(1, -28, 0.5, -10)
+        chevron.BackgroundTransparency = 1
+        chevron.Text = "v"
+        chevron.Font = Enum.Font.GothamBold
+        chevron.TextSize = 12
+        chevron.TextColor3 = Theme.TextMuted
+        chevron.ZIndex = 16
+        chevron.Parent = headerBtn
+
+        local optClip = Instance.new("Frame")
+        optClip.Size = UDim2.new(1, 0, 0, 0)
+        optClip.BackgroundTransparency = 1
+        optClip.ClipsDescendants = true
+        optClip.LayoutOrder = 2
+        optClip.ZIndex = 14
+        optClip.Parent = wrapper
+
+        local optInner = Instance.new("Frame")
+        optInner.Size = UDim2.new(1, -12, 0, 0)
+        optInner.Position = UDim2.fromOffset(6, 6)
+        optInner.AutomaticSize = Enum.AutomaticSize.Y
+        optInner.BackgroundTransparency = 1
+        optInner.ZIndex = 14
+        optInner.Parent = optClip
+
+        local optLayout = Instance.new("UIListLayout")
+        optLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        optLayout.Padding = UDim.new(0, 4)
+        optLayout.Parent = optInner
+
+        local optionBtns = {}
+
+        local function setDropOpen(openState)
+            isDropOpen = openState
+            local targetH = isDropOpen and (optLayout.AbsoluteContentSize.Y + 12) or 0
+            TweenService:Create(chevron, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                Rotation = isDropOpen and 180 or 0,
+                TextColor3 = isDropOpen and Theme.AccentGlow or Theme.TextMuted,
+            }):Play()
+            TweenService:Create(optClip, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                Size = UDim2.new(1, 0, 0, targetH),
+            }):Play()
+        end
+
+        local function setSelected(optValue, skipSave)
+            selected = optValue
+            Config.dropdowns[dropKey] = selected
+            selectedLbl.Text = tostring(selected)
+            for val, b in pairs(optionBtns) do
+                local active = (val == selected)
+                TweenService:Create(b, TweenInfo.new(0.12), {
+                    BackgroundColor3 = active and Theme.Accent or Theme.Card,
+                    TextColor3 = active and Theme.Text or Theme.TextMuted,
+                }):Play()
+            end
+            if not skipSave then
+                saveConfig()
+            end
+            if callback then
+                task.spawn(callback, selected)
+            end
+        end
+
+        for _, opt in ipairs(list) do
+            local optBtn = Instance.new("TextButton")
+            optBtn.Size = UDim2.new(1, 0, 0, 28)
+            optBtn.BackgroundColor3 = (opt == selected) and Theme.Accent or Theme.Card
+            optBtn.Text = tostring(opt)
+            optBtn.Font = Enum.Font.GothamMedium
+            optBtn.TextSize = 12
+            optBtn.TextColor3 = (opt == selected) and Theme.Text or Theme.TextMuted
+            optBtn.AutoButtonColor = false
+            optBtn.ZIndex = 15
+            optBtn.Parent = optInner
+
+            local oc = Instance.new("UICorner")
+            oc.CornerRadius = UDim.new(0, 6)
+            oc.Parent = optBtn
+
+            optionBtns[opt] = optBtn
+
+            optBtn.Activated:Connect(function()
+                setSelected(opt, false)
+                setDropOpen(false)
+            end)
+        end
+
+        if callback then
+            task.spawn(callback, selected)
+        end
+
+        headerBtn.Activated:Connect(function()
+            setDropOpen(not isDropOpen)
+        end)
+
+        return {
+            Set = function(v) setSelected(v, false) end,
+            Get = function() return selected end,
+        }
     end
 
     function Controls:AddCollapsibleToggle(text, defaultEnabled, defaultExpanded, callback)
@@ -1099,6 +1297,8 @@ local AimbotGroup = AimbotTab:AddCollapsibleToggle("Enable Aimbot", false, true,
 end)
 AimbotGroup:AddToggle("Team Check", true, function(v) end)
 AimbotGroup:AddToggle("Visible Check", false, function(v) end)
+AimbotGroup:AddDropdown("Target Part", { "Head", "Torso", "HumanoidRootPart" }, "Head", function(v) end)
+AimbotGroup:AddDropdown("Aim Mode", { "Camera", "Mouse" }, "Camera", function(v) end)
 AimbotGroup:AddSlider("FOV Radius", 20, 400, 120, function(v) end)
 AimbotGroup:AddSlider("Smoothness", 1, 20, 5, function(v) end)
 
@@ -1108,6 +1308,7 @@ local ESPGroup = ESPTab:AddCollapsibleToggle("Enable ESP", false, true, function
 end)
 ESPGroup:AddToggle("Box ESP", true, function(v) end)
 ESPGroup:AddToggle("Name ESP", true, function(v) end)
+ESPGroup:AddDropdown("Tracer Origin", { "Bottom", "Center", "Mouse" }, "Bottom", function(v) end)
 ESPGroup:AddSlider("Max Distance", 50, 2000, 500, function(v) end)
 
 local MiscTab = NexusHub:AddTab("misc")
@@ -1132,5 +1333,5 @@ SettingsTab:AddButton("Unload / Close UI (X)", function()
 end)
 
 saveConfig()
-print("[NEXUS HUB V4] Collapsible sections + sliders loaded")
+print("[NEXUS HUB V4] Dropdowns + clean minimize loaded")
 return NexusHub
